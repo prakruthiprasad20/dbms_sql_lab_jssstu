@@ -1,0 +1,168 @@
+4. STUDENT ENROLLMENT – COURSE – BOOK ADOPTION DATABASE
+
+
+TABLES:
+STUDENT(regno, name, major, bdate)
+COURSE(course#, cname, dept)
+ENROLL(regno, course#, sem, marks)
+BOOK_ADOPTION(course#, sem, bookISBN)
+TEXT(bookISBN, book_title, publisher, author)
+
+
+CREATE TABLE
+
+
+CREATE TABLE STUDENT (
+    regno VARCHAR(10) PRIMARY KEY,
+    name VARCHAR(20),
+    major VARCHAR(20),
+    bdate DATE
+);
+
+CREATE TABLE COURSE (
+    course INT PRIMARY KEY,
+    cname VARCHAR(20),
+    dept VARCHAR(20)
+);
+
+CREATE TABLE ENROLL (
+    regno VARCHAR(10),
+    course INT,
+    sem INT,
+    marks INT,
+    FOREIGN KEY (regno) REFERENCES STUDENT(regno),
+    FOREIGN KEY (course) REFERENCES COURSE(course)
+);
+
+CREATE TABLE TEXT (
+    bookISBN INT PRIMARY KEY,
+    book_title VARCHAR(30),
+    publisher VARCHAR(20),
+    author VARCHAR(20)
+);
+
+CREATE TABLE BOOK_ADOPTION (
+    course INT,
+    sem INT,
+    bookISBN INT,
+    FOREIGN KEY (course) REFERENCES COURSE(course),
+    FOREIGN KEY (bookISBN) REFERENCES TEXT(bookISBN)
+);
+
+INSERT DATA
+
+
+INSERT INTO STUDENT VALUES
+('S1','Aman','CSE','2005-01-01'),
+('S2','Akshatha','ISE','2005-02-02'),
+('S3','Akshara','CSE','2005-03-03'),
+('S4','Akshay','ECE','2004-04-04'),
+('S5','Amar','EEE','2004-05-05');
+
+INSERT INTO COURSE VALUES
+(101,'DBMS','CS'),
+(102,'DSA','CS'),
+(103,'DSD','EEE'),
+(104,'DMS','ECE'),
+(105,'AI','CS');
+
+INSERT INTO ENROLL VALUES
+('S1',101,5,98),
+('S2',101,5,85),
+('S3',101,5,98),
+('S4',104,6,75),
+('S5',105,7,88);
+
+INSERT INTO TEXT VALUES
+(1111,'DBMS Basics','Pearson','Navathe'),
+(2222,'DBMS Advanced','Pearson','Korth'),
+(3333,'DBMS Design','Pearson','Silberschatz'),
+(4444,'DSA Basics','Oxford','Cormen'),
+(5555,'AI Intro','Pearson','Russell');
+
+INSERT INTO BOOK_ADOPTION VALUES
+(101,5,1111),
+(101,5,2222),
+(101,5,3333),
+(102,4,4444),
+(105,7,5555);
+
+QUERIES
+
+
+1. Add a new text book and make it adopted
+
+INSERT INTO TEXT
+VALUES (6666,'DBMS Guide','Pearson','Navathe');
+
+INSERT INTO BOOK_ADOPTION
+VALUES (101,5,6666);
+
+
+
+2. List text books for CS department courses
+(using more than two books, alphabetical order)
+
+SELECT c.course, b.bookISBN, t.book_title
+FROM COURSE c, BOOK_ADOPTION b, TEXT t
+WHERE c.course = b.course
+AND b.bookISBN = t.bookISBN
+AND c.dept = 'CS'
+AND c.course IN (
+    SELECT course
+    FROM BOOK_ADOPTION
+    GROUP BY course
+    HAVING COUNT(bookISBN) > 2
+)
+ORDER BY t.book_title;
+
+
+3. Departments whose ALL adopted books
+are published by a specific publisher (Pearson)
+
+SELECT DISTINCT c.dept
+FROM COURSE c
+WHERE NOT EXISTS (
+    SELECT *
+    FROM BOOK_ADOPTION b, TEXT t
+    WHERE b.course = c.course
+    AND b.bookISBN = t.bookISBN
+    AND t.publisher <> 'Pearson'
+);
+
+
+
+4. Students who scored maximum marks in DBMS
+
+SELECT s.name
+FROM STUDENT s, ENROLL e, COURSE c
+WHERE s.regno = e.regno
+AND e.course = c.course
+AND c.cname = 'DBMS'
+AND e.marks = (
+    SELECT MAX(e2.marks)
+    FROM ENROLL e2, COURSE c2
+    WHERE e2.course = c2.course
+    AND c2.cname = 'DBMS'
+);
+
+
+5. View to display courses opted by student with marks
+
+CREATE VIEW StudentCourseMarks AS
+SELECT s.regno, s.name, c.cname, e.marks
+FROM STUDENT s, COURSE c, ENROLL e
+WHERE s.regno = e.regno
+AND e.course = c.course;
+
+
+6. Trigger: prevent enrollment if marks < 40
+
+CREATE TRIGGER prevent_low_marks
+BEFORE INSERT ON ENROLL
+FOR EACH ROW
+BEGIN
+    IF NEW.marks < 40 THEN
+        SIGNAL SQLSTATE '45000';
+    END IF;
+END;

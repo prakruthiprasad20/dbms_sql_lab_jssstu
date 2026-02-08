@@ -1,0 +1,123 @@
+
+2. INSURANCE DATABASE
+
+TABLES:
+PERSON(driver_id, name, address)
+CAR(regno, model, year)
+ACCIDENT(report_number, acc_date, location)
+OWNS(driver_id, regno)
+PARTICIPATED(driver_id, regno, report_number, damage_amount)
+
+CREATE TABLE
+
+CREATE TABLE PERSON (
+    driver_id VARCHAR(10) PRIMARY KEY,
+    name VARCHAR(20),
+    address VARCHAR(30)
+);
+
+CREATE TABLE CAR (
+    regno VARCHAR(15) PRIMARY KEY,
+    model VARCHAR(20),
+    year INT
+);
+
+CREATE TABLE ACCIDENT (
+    report_number INT PRIMARY KEY,
+    acc_date DATE,
+    location VARCHAR(30)
+);
+
+CREATE TABLE OWNS (
+    driver_id VARCHAR(10),
+    regno VARCHAR(15),
+    FOREIGN KEY(driver_id) REFERENCES PERSON(driver_id),
+    FOREIGN KEY(regno) REFERENCES CAR(regno)
+);
+
+CREATE TABLE PARTICIPATED (
+    driver_id VARCHAR(10),
+    regno VARCHAR(15),
+    report_number INT,
+    damage_amount INT,
+    FOREIGN KEY(driver_id) REFERENCES PERSON(driver_id),
+    FOREIGN KEY(regno) REFERENCES CAR(regno),
+    FOREIGN KEY(report_number) REFERENCES ACCIDENT(report_number)
+);
+
+
+INSERT
+
+INSERT INTO PERSON VALUES
+('D1','Smith','Delhi'),
+('D2','John','Bangalore'),
+('D3','Alice','Mumbai');
+
+INSERT INTO CAR VALUES
+('KA01','Mazda',2020),
+('KA02','Honda',2019);
+
+INSERT INTO ACCIDENT VALUES
+(101,'2021-06-10','Delhi'),
+(102,'2022-07-12','Mumbai');
+
+INSERT INTO OWNS VALUES
+('D1','KA01'),
+('D2','KA02');
+
+INSERT INTO PARTICIPATED VALUES
+('D1','KA01',101,5000),
+('D2','KA02',102,3000);
+
+
+QUERIES
+
+1. People who owned cars involved in accidents in 2021
+SELECT COUNT(DISTINCT o.driver_id)
+FROM OWNS o, PARTICIPATED p, ACCIDENT a
+WHERE o.regno=p.regno AND p.report_number=a.report_number
+AND YEAR(a.acc_date)=2021;
+
+2. Number of accidents involving Smith's cars
+SELECT COUNT(DISTINCT p.report_number)
+FROM PERSON pe, OWNS o, PARTICIPATED p
+WHERE pe.driver_id=o.driver_id AND o.regno=p.regno
+AND pe.name='Smith';
+
+3. Add new accident
+INSERT INTO ACCIDENT VALUES (103,'2023-01-01','Chennai');
+
+4. Delete Mazda belonging to Smith
+DELETE FROM CAR
+WHERE model='Mazda'
+AND regno IN (
+    SELECT regno FROM OWNS o, PERSON p
+    WHERE o.driver_id=p.driver_id AND p.name='Smith'
+);
+
+5. Update damage amount
+UPDATE PARTICIPATED
+SET damage_amount=7000
+WHERE regno='KA09MA1234' AND report_number=101;
+
+6. View: cars involved in accidents
+CREATE VIEW AccidentCars AS
+SELECT DISTINCT c.model, c.year
+FROM CAR c, PARTICIPATED p
+WHERE c.regno=p.regno;
+
+7. Trigger: prevent driver from >3 accidents per year
+CREATE TRIGGER limit_accidents
+BEFORE INSERT ON PARTICIPATED
+FOR EACH ROW
+BEGIN
+    IF (
+        SELECT COUNT(*)
+        FROM PARTICIPATED p, ACCIDENT a
+        WHERE p.driver_id=NEW.driver_id
+        AND p.report_number=a.report_number
+        AND YEAR(a.acc_date)=YEAR(CURDATE())
+    )>=3 THEN
+        SIGNAL SQLSTATE '45000';
+    END IF;
+END;

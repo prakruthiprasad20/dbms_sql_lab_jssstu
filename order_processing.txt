@@ -1,0 +1,122 @@
+3. ORDER PROCESSING DATABASE
+
+TABLES:
+CUSTOMER(cust, cname, city)
+ORDERS(orderid, odate, cust, order_amt)
+ITEM(itemid, unitprice)
+ORDER_ITEM(orderid, itemid, qty)
+WAREHOUSE(wid, city)
+SHIPMENT(orderid, wid, ship_date)
+
+
+CREATE TABLE
+
+
+CREATE TABLE CUSTOMER (
+    cust INT PRIMARY KEY,
+    cname VARCHAR(20),
+    city VARCHAR(20)
+);
+
+CREATE TABLE ORDERS (
+    orderid INT PRIMARY KEY,
+    odate DATE,
+    cust INT,
+    order_amt INT,
+    FOREIGN KEY(cust) REFERENCES CUSTOMER(cust)
+);
+
+CREATE TABLE ITEM (
+    itemid INT PRIMARY KEY,
+    unitprice INT
+);
+
+CREATE TABLE ORDER_ITEM (
+    orderid INT,
+    itemid INT,
+    qty INT,
+    FOREIGN KEY(orderid) REFERENCES ORDERS(orderid),
+    FOREIGN KEY(itemid) REFERENCES ITEM(itemid)
+);
+
+CREATE TABLE WAREHOUSE (
+    wid INT PRIMARY KEY,
+    city VARCHAR(20)
+);
+
+CREATE TABLE SHIPMENT (
+    orderid INT,
+    wid INT,
+    ship_date DATE,
+    FOREIGN KEY(orderid) REFERENCES ORDERS(orderid),
+    FOREIGN KEY(wid) REFERENCES WAREHOUSE(wid)
+);
+
+INSERT
+
+
+INSERT INTO CUSTOMER VALUES
+(1,'Kumar','Mysore'),
+(2,'Ravi','Bangalore');
+
+INSERT INTO ORDERS VALUES
+(10,'2024-01-01',1,5000),
+(11,'2024-01-02',2,3000);
+
+INSERT INTO ITEM VALUES
+(101,100),
+(102,200);
+
+INSERT INTO ORDER_ITEM VALUES
+(10,101,2),
+(11,102,1);
+
+INSERT INTO WAREHOUSE VALUES
+(5,'Delhi'),
+(6,'Mumbai');
+
+INSERT INTO SHIPMENT VALUES
+(10,5,'2024-01-05'),
+(11,6,'2024-01-06');
+
+QUERIES
+
+1. Orders shipped from warehouse W2
+SELECT orderid, ship_date FROM SHIPMENT WHERE wid=2;
+
+2. Orders & warehouses for Kumar
+SELECT s.orderid, s.wid
+FROM SHIPMENT s, ORDERS o, CUSTOMER c
+WHERE s.orderid=o.orderid AND o.cust=c.cust
+AND c.cname='Kumar';
+
+3. Customer name, number of orders, average order amount
+SELECT c.cname, COUNT(o.orderid), AVG(o.order_amt)
+FROM CUSTOMER c, ORDERS o
+WHERE c.cust=o.cust
+GROUP BY c.cname;
+
+4. Delete all orders of Kumar
+DELETE FROM ORDERS
+WHERE cust IN (SELECT cust FROM CUSTOMER WHERE cname='Kumar');
+
+5. Item with maximum unit price
+SELECT itemid
+FROM ITEM
+WHERE unitprice=(SELECT MAX(unitprice) FROM ITEM);
+
+6. Trigger: update order amount
+CREATE TRIGGER update_amount
+AFTER INSERT ON ORDER_ITEM
+FOR EACH ROW
+UPDATE ORDERS
+SET order_amt = order_amt + NEW.qty *
+(SELECT unitprice FROM ITEM WHERE itemid=NEW.itemid)
+WHERE orderid=NEW.orderid;
+
+7. View: orders shipped from warehouse 5
+CREATE VIEW OrdersFromW5 AS
+SELECT orderid, ship_date
+FROM SHIPMENT
+WHERE wid=5;
+

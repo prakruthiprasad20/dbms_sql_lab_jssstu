@@ -1,0 +1,179 @@
+5. COMPANY DATABASE
+
+TABLES:
+EMPLOYEE(SSN, Name, Address, Sex, Salary, SuperSSN, DNo)
+DEPARTMENT(DNo, DName, MgrSSN, MgrStartDate)
+DLOCATION(DNo, DLoc)
+PROJECT(PNo, PName, PLocation, DNo)
+WORKS_ON(SSN, PNo, Hours)
+
+
+CREATE TABLE
+
+CREATE TABLE EMPLOYEE (
+    SSN VARCHAR(10) PRIMARY KEY,
+    Name VARCHAR(20),
+    Address VARCHAR(30),
+    Sex CHAR(1),
+    Salary INT,
+    SuperSSN VARCHAR(10),
+    DNo INT
+);
+
+CREATE TABLE DEPARTMENT (
+    DNo INT PRIMARY KEY,
+    DName VARCHAR(20),
+    MgrSSN VARCHAR(10),
+    MgrStartDate DATE
+);
+
+CREATE TABLE DLOCATION (
+    DNo INT,
+    DLoc VARCHAR(20),
+    FOREIGN KEY (DNo) REFERENCES DEPARTMENT(DNo)
+);
+
+CREATE TABLE PROJECT (
+    PNo INT PRIMARY KEY,
+    PName VARCHAR(20),
+    PLocation VARCHAR(20),
+    DNo INT,
+    FOREIGN KEY (DNo) REFERENCES DEPARTMENT(DNo)
+);
+
+CREATE TABLE WORKS_ON (
+    SSN VARCHAR(10),
+    PNo INT,
+    Hours INT,
+    FOREIGN KEY (SSN) REFERENCES EMPLOYEE(SSN),
+    FOREIGN KEY (PNo) REFERENCES PROJECT(PNo)
+);
+
+
+INSERT DATA
+
+INSERT INTO EMPLOYEE VALUES
+('S1','Scott','NY','M',700000,NULL,1),
+('S2','John','LA','M',650000,'S1',2),
+('S3','Mary','TX','F',500000,'S1',1),
+('S4','David','CA','M',800000,'S2',3),
+('S5','Alice','FL','F',900000,'S2',5);
+
+INSERT INTO DEPARTMENT VALUES
+(1,'Accounts','S1','2018-01-01'),
+(2,'HR','S2','2019-02-02'),
+(3,'IT','S4','2020-03-03'),
+(4,'Sales','S3','2021-04-04'),
+(5,'Research','S5','2022-05-05');
+
+INSERT INTO DLOCATION VALUES
+(1,'NewYork'),
+(2,'Chicago'),
+(3,'Dallas'),
+(4,'Boston'),
+(5,'Seattle');
+
+INSERT INTO PROJECT VALUES
+(101,'IoT','NewYork',1),
+(102,'AI','Chicago',2),
+(103,'ML','Dallas',5),
+(104,'Cloud','Boston',5);
+
+INSERT INTO WORKS_ON VALUES
+('S1',101,10),
+('S2',102,20),
+('S3',101,15),
+('S4',103,25),
+('S5',103,30),
+('S5',104,20);
+
+
+QUERIES
+
+
+1. Project numbers involving employee named 'Scott'
+(worker OR manager)
+
+SELECT DISTINCT p.PNo
+FROM PROJECT p, WORKS_ON w, EMPLOYEE e
+WHERE p.PNo = w.PNo
+AND w.SSN = e.SSN
+AND e.Name = 'Scott'
+
+UNION
+
+SELECT DISTINCT p.PNo
+FROM PROJECT p, DEPARTMENT d, EMPLOYEE e
+WHERE p.DNo = d.DNo
+AND d.MgrSSN = e.SSN
+AND e.Name = 'Scott';
+
+
+
+2. New salaries (10% raise) for employees working on 'IoT'
+
+SELECT e.Name, e.Salary * 1.10 AS NewSalary
+FROM EMPLOYEE e, WORKS_ON w, PROJECT p
+WHERE e.SSN = w.SSN
+AND w.PNo = p.PNo
+AND p.PName = 'IoT';
+
+
+
+3. Sum, max, min and average salary of 'Accounts' department
+
+SELECT SUM(e.Salary), MAX(e.Salary),
+       MIN(e.Salary), AVG(e.Salary)
+FROM EMPLOYEE e, DEPARTMENT d
+WHERE e.DNo = d.DNo
+AND d.DName = 'Accounts';
+
+
+4. Employees who work on ALL projects controlled by department 5
+
+SELECT e.Name
+FROM EMPLOYEE e
+WHERE NOT EXISTS (
+    SELECT *
+    FROM PROJECT p
+    WHERE p.DNo = 5
+    AND NOT EXISTS (
+        SELECT *
+        FROM WORKS_ON w
+        WHERE w.SSN = e.SSN
+        AND w.PNo = p.PNo
+    )
+);
+
+
+
+5. Departments with more than 5 employees
+earning more than Rs. 6,00,000
+
+SELECT d.DNo, COUNT(e.SSN)
+FROM DEPARTMENT d, EMPLOYEE e
+WHERE d.DNo = e.DNo
+AND e.Salary > 600000
+GROUP BY d.DNo
+HAVING COUNT(e.SSN) > 5;
+
+
+6. View showing employee name, department name and location
+
+CREATE VIEW EmpDeptLocation AS
+SELECT e.Name, d.DName, l.DLoc
+FROM EMPLOYEE e, DEPARTMENT d, DLOCATION l
+WHERE e.DNo = d.DNo
+AND d.DNo = l.DNo;
+
+
+7. Trigger to prevent deleting project if employees work on it
+
+CREATE TRIGGER prevent_project_delete
+BEFORE DELETE ON PROJECT
+FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT * FROM WORKS_ON WHERE PNo = OLD.PNo) THEN
+        SIGNAL SQLSTATE '45000';
+    END IF;
+END;
